@@ -407,46 +407,52 @@ def create_app():
     def export_csv():
         connection = get_db_connection()
 
-        rows = connection.execute(
-            """
-            SELECT
-                farms.farm_name,
-                farms.owner_name,
-                farms.location,
-                farms.area_hectares,
-                seasons.season_type,
-                seasons.crop_year,
-                seasons.planting_date,
-                seasons.harvest_date,
-                seasons.harvested_kg,
-                ROUND(
-                    seasons.harvested_kg / farms.area_hectares,
-                    2
-                ) AS yield_per_hectare
-            FROM seasons
-            JOIN farms ON seasons.farm_id = farms.id
-            WHERE farms.area_hectares > 0
-            ORDER BY seasons.crop_year DESC
-            """
-        ).fetchall()
+        try:
+            rows = connection.execute(
+                """
+                SELECT
+                    farms.farm_name,
+                    farms.owner_name,
+                    farms.location,
+                    farms.area_hectares,
+                    seasons.season_type,
+                    seasons.crop_year,
+                    seasons.planting_date,
+                    seasons.harvest_date,
+                    seasons.harvested_kg
+                FROM seasons
+                JOIN farms ON seasons.farm_id = farms.id
+                WHERE farms.area_hectares > 0
+                ORDER BY seasons.crop_year DESC
+                """
+            ).fetchall()
+        finally:
+            connection.close()
 
-        connection.close()
+        columns = [
+            "farm_name",
+            "owner_name",
+            "location",
+            "area_hectares",
+            "season_type",
+            "crop_year",
+            "planting_date",
+            "harvest_date",
+            "harvested_kg"
+        ]
 
         df = pd.DataFrame(
             [dict(row) for row in rows],
-            columns=[
-                "farm_name",
-                "owner_name",
-                "location",
-                "area_hectares",
-                "season_type",
-                "crop_year",
-                "planting_date",
-                "harvest_date",
-                "harvested_kg",
-                "yield_per_hectare"
-            ]
+            columns=columns
         )
+
+        df["yield_per_hectare"] = [
+            round(float(harvested) / float(area), 2)
+            for harvested, area in zip(
+                df["harvested_kg"],
+                df["area_hectares"]
+            )
+        ]
 
         csv_data = df.to_csv(index=False)
 

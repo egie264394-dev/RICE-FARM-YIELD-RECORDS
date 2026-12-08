@@ -1,5 +1,4 @@
-
-from database.db import get_db_connection
+﻿from database.db import get_db_connection
 
 
 def calculate_yield(harvested_kg, area_hectares):
@@ -32,11 +31,7 @@ def get_all_yield_records():
                 farms.area_hectares,
                 seasons.season_type,
                 seasons.crop_year,
-                seasons.harvested_kg,
-                ROUND(
-                    seasons.harvested_kg / farms.area_hectares,
-                    2
-                ) AS yield_per_hectare
+                seasons.harvested_kg
             FROM seasons
             JOIN farms ON seasons.farm_id = farms.id
             WHERE farms.area_hectares > 0
@@ -44,7 +39,17 @@ def get_all_yield_records():
             """
         ).fetchall()
 
-        return [dict(row) for row in rows]
+        records = []
+
+        for row in rows:
+            record = dict(row)
+            record["yield_per_hectare"] = calculate_yield(
+                record["harvested_kg"],
+                record["area_hectares"]
+            )
+            records.append(record)
+
+        return records
 
     finally:
         connection.close()
