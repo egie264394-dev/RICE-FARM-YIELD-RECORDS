@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Season Weather | Rice Farm Analytics{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1>Historical Season Weather</h1>
+        <p>Review historical temperature and rainfall during a rice-growing season.</p>
+    </div>
+</section>
+
+<section class="content-card">
+    <div class="section-heading">
+        <h2>Select Rice Season</h2>
+        <p>Choose a recorded season to retrieve its historical weather data.</p>
+    </div>
+
+    <div class="form-group">
+        <label for="seasonSelect">Rice Farm Season</label>
+        <select id="seasonSelect">
+            <option value="">Loading seasons...</option>
+        </select>
+    </div>
+
+    <button type="button" id="loadWeatherBtn" class="btn btn-primary">
+        View Historical Weather
+    </button>
+
+    <p id="weatherMessage" role="status" aria-live="polite"></p>
+</section>
+
+<section id="weatherResults" class="weather-results" hidden>
+    <div class="section-heading">
+        <h2 id="weatherLocation">Weather Summary</h2>
+        <p id="weatherPeriod"></p>
+    </div>
+
+    <div class="weather-summary-grid">
+        <article class="weather-metric">
+            <span>Average Temperature</span>
+            <strong id="averageTemperature">--</strong>
+            <small>°C</small>
+        </article>
+
+        <article class="weather-metric">
+            <span>Total Precipitation</span>
+            <strong id="totalPrecipitation">--</strong>
+            <small>mm</small>
+        </article>
+
+        <article class="weather-metric">
+            <span>Days Recorded</span>
+            <strong id="daysRecorded">--</strong>
+            <small>days</small>
+        </article>
+    </div>
+
+    <div class="content-card">
+        <h2>Daily Historical Weather</h2>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Temperature</th>
+                        <th>Precipitation</th>
+                    </tr>
+                </thead>
+                <tbody id="dailyWeatherBody">
+                    <tr>
+                        <td colspan="3">No weather data loaded.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p class="weather-source">
+        Source: <a href="https://open-meteo.com/en/docs/historical-weather-api"
+        target="_blank" rel="noopener noreferrer">Open-Meteo Historical Weather API</a>
+    </p>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const seasonSelect = document.getElementById("seasonSelect");
+    const loadButton = document.getElementById("loadWeatherBtn");
+    const message = document.getElementById("weatherMessage");
+    const results = document.getElementById("weatherResults");
+
+    async function loadSeasons() {
+        try {
+            const response = await fetch("/api/seasons");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to load season records.");
+            }
+
+            seasonSelect.innerHTML = '<option value="">Select a season</option>';
+
+            result.data.forEach(season => {
+                const option = document.createElement("option");
+                option.value = season.id;
+                option.textContent =
+                    `${season.farm_name} - ${season.season_type} (${season.crop_year})`;
+                seasonSelect.appendChild(option);
+            });
+
+            if (result.data.length === 0) {
+                seasonSelect.innerHTML = '<option value="">No seasons available</option>';
+            }
+        } catch (error) {
+            seasonSelect.innerHTML = '<option value="">Unable to load seasons</option>';
+            message.textContent = error.message;
+        }
+    }
+
+    async function loadWeather() {
+        const seasonId = seasonSelect.value;
+
+        if (!seasonId) {
+            message.textContent = "Please select a rice season first.";
+            results.hidden = true;
+            return;
+        }
+
+        loadButton.disabled = true;
+        loadButton.textContent = "Loading weather...";
+        message.textContent = "Retrieving historical weather data...";
+        results.hidden = true;
+
+        try {
+            const response = await fetch(`/api/weather/season/${seasonId}`);
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || result.error || "Unable to retrieve historical weather."
+                );
+            }
+
+            const weather = result.data || result;
+
+            document.getElementById("weatherLocation").textContent =
+                weather.location || "Historical Weather Summary";
+
+            document.getElementById("weatherPeriod").textContent =
+                `${weather.start_date || weather.planting_date || ""} to ` +
+                `${weather.end_date || weather.harvest_date || ""}`;
+
+            document.getElementById("averageTemperature").textContent =
+                weather.average_temperature_c == null
+                    ? "--"
+                    : Number(weather.average_temperature_c).toFixed(1);
+
+            document.getElementById("totalPrecipitation").textContent =
+                weather.total_precipitation_mm == null
+                    ? "--"
+                    : Number(weather.total_precipitation_mm).toFixed(1);
+
+            document.getElementById("daysRecorded").textContent =
+                weather.days_recorded ?? "--";
+
+            const dailyBody = document.getElementById("dailyWeatherBody");
+            dailyBody.replaceChildren();
+
+            const dailyRecords = weather.daily || [];
+
+            if (dailyRecords.length === 0) {
+                const row = dailyBody.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 3;
+                cell.textContent = "No daily records available.";
+            } else {
+                dailyRecords.forEach(day => {
+                    const row = dailyBody.insertRow();
+
+                    const dateCell = row.insertCell();
+                    dateCell.textContent = day.date || "--";
+
+                    const temperatureCell = row.insertCell();
+                    const temperature =
+                        day.temperature_c;
+                    temperatureCell.textContent =
+                        temperature == null ? "--" : `${temperature} °C`;
+
+                    const rainCell = row.insertCell();
+                    const rain =
+                        day.precipitation_mm;
+                    rainCell.textContent =
+                        rain == null ? "--" : `${rain} mm`;
+                });
+            }
+
+            results.hidden = false;
+            message.textContent = "Historical weather data loaded successfully.";
+        } catch (error) {
+            message.textContent = error.message;
+        } finally {
+            loadButton.disabled = false;
+            loadButton.textContent = "View Historical Weather";
+        }
+    }
+
+    loadButton.addEventListener("click", loadWeather);
+    loadSeasons();
+});
+</script>
+{% endblock %}

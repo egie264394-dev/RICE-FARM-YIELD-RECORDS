@@ -1,0 +1,409 @@
+
+{% extends "base.html" %}
+
+{% block title %}Season Records | RiceFarm{% endblock %}
+
+{% block page_heading %}Season Records{% endblock %}
+
+{% block content %}
+
+<div class="page-intro">
+    <h1>Manage Farm Seasons</h1>
+    <p>Record planting activities, harvest schedules, and production information.</p>
+</div>
+
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Add New Season</h2>
+            <p>Enter the planting and harvesting details.</p>
+        </div>
+        <span class="card-icon">Season</span>
+    </div>
+
+    <form id="season-form" class="season-form">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="farm_id">Registered Farm</label>
+                <select name="farm_id" id="farm_id" required>
+                    <option value="">Loading farms...</option>
+                    {% for farm in farms %}
+                    <option value="{{ farm.id }}">
+                        {{ farm.farm_name }} - {{ farm.location }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="season_type">Season Type</label>
+                <select name="season_type" id="season_type" required>
+                    <option value="">Select Season</option>
+                    <option value="Wet Season">Wet Season</option>
+                    <option value="Dry Season">Dry Season</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="crop_year">Crop Year</label>
+                <input
+                    type="number"
+                    name="crop_year"
+                    id="crop_year"
+                    min="1900"
+                    max="2100"
+                    required
+                    placeholder="e.g. 2026"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="harvested_kg">Harvested Quantity (kg)</label>
+                <input
+                    type="number"
+                    name="harvested_kg"
+                    id="harvested_kg"
+                    min="0"
+                    step="0.01"
+                    value="0"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="planting_date">Planting Date</label>
+                <input
+                    type="date"
+                    name="planting_date"
+                    id="planting_date"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="harvest_date">Harvest Date</label>
+                <input
+                    type="date"
+                    name="harvest_date"
+                    id="harvest_date"
+                    required
+                >
+            </div>
+        </div>
+
+        <div class="form-group notes-group">
+            <label for="notes">Notes</label>
+            <textarea
+                name="notes"
+                id="notes"
+                rows="4"
+                placeholder="Enter additional season information..."
+            ></textarea>
+        </div>
+
+        <button
+            type="submit"
+            class="primary-button"
+            id="save-season-button"
+        >
+            + Save Season Record
+        </button>
+
+    </form>
+
+    <p id="season-message" role="status" aria-live="polite"></p>
+</div>
+
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Recorded Seasons</h2>
+            <p>View your registered planting and harvest records.</p>
+        </div>
+
+        <span class="record-count" id="season-count">
+            {{ seasons|length }} Seasons
+        </span>
+    </div>
+
+    <div class="table-wrapper" id="season-table-wrapper"
+         {% if not seasons %}style="display: none;"{% endif %}>
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Farm</th>
+                    <th>Season</th>
+                    <th>Year</th>
+                    <th>Planting Date</th>
+                    <th>Harvest Date</th>
+                    <th>Harvested (kg)</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="season-table-body">
+                {% for season in seasons %}
+                <tr>
+                    <td>{{ season.id }}</td>
+                    <td><strong>{{ season.farm_name }}</strong></td>
+                    <td>
+                        <span class="season-badge">
+                            {{ season.season_type }}
+                        </span>
+                    </td>
+                    <td>{{ season.crop_year }}</td>
+                    <td>{{ season.planting_date or "-" }}</td>
+                    <td>{{ season.harvest_date or "-" }}</td>
+                    <td>{{ "%.2f"|format(season.harvested_kg) }}</td>
+                    <td>
+                        <button
+                            type="button"
+                            class="delete-button"
+                            data-season-id="{{ season.id }}"
+                        >
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="empty-state" id="season-empty-state"
+         {% if seasons %}style="display: none;"{% endif %}>
+        <span>Season</span>
+        <h3>No Season Records Yet</h3>
+        <p>Your recorded seasons will appear here.</p>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.getElementById("season-form");
+    const farmSelect = document.getElementById("farm_id");
+    const tableBody = document.getElementById("season-table-body");
+    const tableWrapper = document.getElementById("season-table-wrapper");
+    const emptyState = document.getElementById("season-empty-state");
+    const seasonCount = document.getElementById("season-count");
+    const message = document.getElementById("season-message");
+    const saveButton = document.getElementById("save-season-button");
+
+    function showMessage(text, isError = false) {
+        message.textContent = text;
+        message.style.color = isError ? "#dc2626" : "#16a34a";
+    }
+
+    async function loadFarms() {
+        try {
+            const response = await fetch("/api/farms");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to load farms.");
+            }
+
+            const selectedValue = farmSelect.value;
+
+            farmSelect.replaceChildren();
+
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Select Farm";
+            farmSelect.appendChild(placeholder);
+
+            result.data.forEach(function (farm) {
+                const option = document.createElement("option");
+                option.value = farm.id;
+                option.textContent = farm.farm_name + " - " + farm.location;
+                farmSelect.appendChild(option);
+            });
+
+            if (selectedValue) {
+                farmSelect.value = selectedValue;
+            }
+
+            if (result.data.length === 0) {
+                showMessage("Register a farm before adding a season.", true);
+                saveButton.disabled = true;
+            } else {
+                saveButton.disabled = false;
+            }
+
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    }
+
+    function updateSeasons(seasons) {
+        tableBody.replaceChildren();
+        seasonCount.textContent = seasons.length + " Seasons";
+
+        if (seasons.length === 0) {
+            tableWrapper.style.display = "none";
+            emptyState.style.display = "block";
+            return;
+        }
+
+        tableWrapper.style.display = "block";
+        emptyState.style.display = "none";
+
+        seasons.forEach(function (season) {
+            const row = document.createElement("tr");
+
+            function createCell(value) {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                return cell;
+            }
+
+            const idCell = createCell(season.id);
+
+            const farmCell = document.createElement("td");
+            const farmName = document.createElement("strong");
+            farmName.textContent = season.farm_name || "Unknown Farm";
+            farmCell.appendChild(farmName);
+
+            const seasonCell = document.createElement("td");
+            const seasonBadge = document.createElement("span");
+            seasonBadge.className = "season-badge";
+            seasonBadge.textContent = season.season_type;
+            seasonCell.appendChild(seasonBadge);
+
+            const yearCell = createCell(season.crop_year);
+            const plantingCell = createCell(season.planting_date || "-");
+            const harvestCell = createCell(season.harvest_date || "-");
+
+            const quantity = Number(season.harvested_kg || 0).toFixed(2);
+            const quantityCell = createCell(quantity);
+
+            const actionCell = document.createElement("td");
+            const deleteButton = document.createElement("button");
+
+            deleteButton.type = "button";
+            deleteButton.className = "delete-button";
+            deleteButton.textContent = "Delete";
+            deleteButton.dataset.seasonId = season.id;
+
+            actionCell.appendChild(deleteButton);
+
+            row.append(
+                idCell,
+                farmCell,
+                seasonCell,
+                yearCell,
+                plantingCell,
+                harvestCell,
+                quantityCell,
+                actionCell
+            );
+
+            tableBody.appendChild(row);
+        });
+    }
+
+    async function loadSeasons() {
+        try {
+            const response = await fetch("/api/seasons");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to load seasons.");
+            }
+
+            updateSeasons(result.data);
+
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    }
+
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        saveButton.disabled = true;
+        showMessage("Saving season record...");
+
+        const seasonData = {
+            farm_id: farmSelect.value,
+            season_type: document.getElementById("season_type").value,
+            crop_year: document.getElementById("crop_year").value,
+            planting_date: document.getElementById("planting_date").value,
+            harvest_date: document.getElementById("harvest_date").value,
+            harvested_kg: document.getElementById("harvested_kg").value,
+            notes: document.getElementById("notes").value.trim()
+        };
+
+        try {
+            const response = await fetch("/api/seasons", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(seasonData)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to save season.");
+            }
+
+            form.reset();
+
+            await loadSeasons();
+            showMessage("Season record added successfully.");
+
+        } catch (error) {
+            showMessage(error.message, true);
+
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+    tableBody.addEventListener("click", async function (event) {
+        const button = event.target.closest("[data-season-id]");
+
+        if (!button) {
+            return;
+        }
+
+        const seasonId = button.dataset.seasonId;
+
+        if (!confirm("Are you sure you want to delete this season record?")) {
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch("/api/seasons/" + seasonId, {
+                method: "DELETE"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to delete season.");
+            }
+
+            await loadSeasons();
+            showMessage("Season record deleted successfully.");
+
+        } catch (error) {
+            showMessage(error.message, true);
+            button.disabled = false;
+        }
+    });
+
+    loadFarms();
+    loadSeasons();
+
+});
+</script>
+
+{% endblock %}

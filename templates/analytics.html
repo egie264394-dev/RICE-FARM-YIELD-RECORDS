@@ -1,0 +1,298 @@
+
+{% extends "base.html" %}
+
+{% block title %}Season Analytics | RiceFarm{% endblock %}
+
+{% block page_heading %}Season Analytics{% endblock %}
+
+{% block content %}
+
+<div class="page-intro">
+    <h1>Season Comparison Analytics</h1>
+    <p>
+        Compare rice farm production performance across recorded
+        planting and harvest seasons.
+    </p>
+</div>
+
+<!-- Average Yield Summary -->
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Average Yield by Season</h2>
+            <p>Average rice production per hectare for each season type.</p>
+        </div>
+
+        <span class="record-count" id="analytics-status">
+            Loading...
+        </span>
+    </div>
+
+    <div
+        id="average-yield-container"
+        style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px;"
+    >
+        <p>Loading average yield data...</p>
+    </div>
+</div>
+
+<!-- Matplotlib Chart -->
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Yield Comparison Chart</h2>
+            <p>Visual comparison of rice farm production yield per hectare.</p>
+        </div>
+
+        <span class="card-icon">Chart</span>
+    </div>
+
+    {% if chart_image %}
+    <div class="analytics-chart">
+        <img
+            src="data:image/png;base64,{{ chart_image }}"
+            alt="Rice farm season yield comparison chart"
+        >
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h3>No Analytics Chart Available</h3>
+        <p>No season records available for comparison.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Season Performance Records -->
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Season Performance Records</h2>
+            <p>
+                Detailed production results retrieved from the Analytics API.
+            </p>
+        </div>
+
+        <span class="record-count" id="analytics-record-count">
+            {{ records|length }} Records
+        </span>
+    </div>
+
+    <div
+        id="analytics-message"
+        class="empty-state"
+        {% if records %}style="display:none;"{% endif %}
+    >
+        <p>
+            {% if records %}
+                Loading updated analytics...
+            {% else %}
+                No season performance records available.
+            {% endif %}
+        </p>
+    </div>
+
+    <div
+        class="table-wrapper"
+        id="analytics-table-wrapper"
+        {% if not records %}style="display:none;"{% endif %}
+    >
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>Farm Name</th>
+                    <th>Season</th>
+                    <th>Year</th>
+                    <th>Harvested (kg)</th>
+                    <th>Farm Area (ha)</th>
+                    <th>Yield (kg/ha)</th>
+                </tr>
+            </thead>
+
+            <!-- Server-rendered records for initial page load and tests -->
+            <tbody id="analytics-table-body">
+                {% for record in records %}
+                <tr>
+                    <td>
+                        <strong>{{ record.farm_name }}</strong>
+                    </td>
+                    <td>{{ record.season_type }}</td>
+                    <td>{{ record.crop_year }}</td>
+                    <td>
+                        {{ "%.2f"|format(record.harvested_kg) }}
+                    </td>
+                    <td>
+                        {{ "%.2f"|format(record.area_hectares) }}
+                    </td>
+                    <td>
+                        <strong class="yield-value">
+                            {{ "%.2f"|format(record.yield_per_hectare) }}
+                        </strong>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6">
+                        No season performance records available.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- CSV Export -->
+<div class="content-card export-card">
+    <div>
+        <h2>Export Season Records</h2>
+        <p>Download your farm season data in CSV format.</p>
+    </div>
+
+    <a href="{{ url_for('export_csv') }}" class="primary-button">
+        Download Season Records (CSV)
+    </a>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    loadAnalytics();
+});
+
+async function loadAnalytics() {
+    const message = document.getElementById("analytics-message");
+    const tableWrapper = document.getElementById("analytics-table-wrapper");
+    const tableBody = document.getElementById("analytics-table-body");
+    const recordCount = document.getElementById("analytics-record-count");
+    const averageContainer = document.getElementById("average-yield-container");
+    const status = document.getElementById("analytics-status");
+
+    try {
+        const response = await fetch("/api/analytics");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.error || result.message || "Unable to load analytics."
+            );
+        }
+
+        const records = result.data || [];
+        const averages = result.average_yield || [];
+
+        // Display average yield summaries
+        averageContainer.replaceChildren();
+
+        if (averages.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "No average yield data available.";
+            averageContainer.appendChild(empty);
+
+        } else {
+            averages.forEach(function (item) {
+                const card = document.createElement("div");
+                card.className = "content-card";
+                card.style.margin = "0";
+
+                const heading = document.createElement("h3");
+                heading.textContent = item.season_type;
+
+                const value = document.createElement("p");
+                value.className = "yield-value";
+                value.style.fontSize = "24px";
+
+                value.textContent =
+                    Number(item.yield_per_hectare).toLocaleString(
+                        "en-PH",
+                        {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }
+                    ) + " kg/ha";
+
+                card.appendChild(heading);
+                card.appendChild(value);
+
+                averageContainer.appendChild(card);
+            });
+        }
+
+        // Refresh performance records using API data
+        tableBody.replaceChildren();
+
+        if (records.length === 0) {
+            message.style.display = "block";
+            message.textContent =
+                "No season performance records available.";
+
+            tableWrapper.style.display = "none";
+
+        } else {
+            records.forEach(function (record) {
+                const row = document.createElement("tr");
+
+                const values = [
+                    record.farm_name,
+                    record.season_type,
+                    record.crop_year,
+                    Number(record.harvested_kg).toLocaleString(
+                        "en-PH",
+                        {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }
+                    ),
+                    Number(record.area_hectares).toFixed(2),
+                    Number(record.yield_per_hectare).toLocaleString(
+                        "en-PH",
+                        {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }
+                    )
+                ];
+
+                values.forEach(function (value, index) {
+                    const cell = document.createElement("td");
+
+                    if (index === 0 || index === 5) {
+                        const strong = document.createElement("strong");
+
+                        if (index === 5) {
+                            strong.className = "yield-value";
+                        }
+
+                        strong.textContent = value ?? "";
+                        cell.appendChild(strong);
+
+                    } else {
+                        cell.textContent = value ?? "";
+                    }
+
+                    row.appendChild(cell);
+                });
+
+                tableBody.appendChild(row);
+            });
+
+            message.style.display = "none";
+            tableWrapper.style.display = "block";
+        }
+
+        recordCount.textContent = records.length + " Records";
+        status.textContent = "API Connected";
+
+    } catch (error) {
+        console.error("Analytics loading error:", error);
+
+        status.textContent = "API Error";
+
+        // Keep server-rendered records visible as fallback.
+        // The initial HTML remains usable even if the API fails.
+        message.style.display = "block";
+        message.textContent =
+            "Unable to refresh analytics. Showing available server-rendered records.";
+    }
+}
+</script>
+
+{% endblock %}

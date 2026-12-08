@@ -1,0 +1,357 @@
+
+{% extends "base.html" %}
+
+{% block title %}Input Cost Records | RiceFarm{% endblock %}
+
+{% block page_heading %}Input Cost Records{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>Input Cost Records</h1>
+        <p>Record and manage expenses for each rice farming season.</p>
+    </div>
+</div>
+
+<div class="content-card">
+    <h2>Add Input Cost</h2>
+
+    <form id="costForm">
+        <div class="form-group">
+            <label for="season_id">Farm Season</label>
+            <select id="season_id" name="season_id" required>
+                <option value="">Select a season</option>
+                {% for season in seasons %}
+                <option value="{{ season.id }}">
+                    {{ season.farm_name }} - {{ season.season_type }} ({{ season.crop_year }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="category">Category</label>
+            <select id="category" name="category" required>
+                <option value="">Select category</option>
+                <option value="Seed">Seed</option>
+                <option value="Fertilizer">Fertilizer</option>
+                <option value="Labor">Labor</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="amount">Amount (PHP)</label>
+            <input
+                type="number"
+                id="amount"
+                name="amount"
+                min="0"
+                step="0.01"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="description">Description</label>
+            <textarea
+                id="description"
+                name="description"
+                rows="3"
+                placeholder="Optional description"
+            ></textarea>
+        </div>
+
+        <button type="submit" id="saveCostButton">
+            Save Input Cost
+        </button>
+
+        <p id="costMessage" role="status" aria-live="polite"></p>
+    </form>
+</div>
+
+<div class="content-card">
+    <h2>Recorded Input Costs</h2>
+
+    <p>
+        Total Records:
+        <strong id="costCount">{{ costs|length }}</strong>
+    </p>
+
+    <p>
+        Total Expenses:
+        <strong id="totalCost">
+            PHP {{ "%.2f"|format(total_cost) }}
+        </strong>
+    </p>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Farm</th>
+                    <th>Season</th>
+                    <th>Year</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Description</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="costTableBody">
+                {% for cost in costs %}
+                <tr>
+                    <td>{{ cost.id }}</td>
+                    <td>{{ cost.farm_name }}</td>
+                    <td>{{ cost.season_type }}</td>
+                    <td>{{ cost.crop_year }}</td>
+                    <td>{{ cost.category }}</td>
+                    <td>PHP {{ "%.2f"|format(cost.amount) }}</td>
+                    <td>{{ cost.description or "-" }}</td>
+                    <td>
+                        <button
+                            type="button"
+                            class="delete-button"
+                            data-cost-id="{{ cost.id }}"
+                        >
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8">No input cost records found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("costForm");
+    const seasonSelect = document.getElementById("season_id");
+    const message = document.getElementById("costMessage");
+    const saveButton = document.getElementById("saveCostButton");
+    const tableBody = document.getElementById("costTableBody");
+
+    function showMessage(text, isError = false) {
+        message.textContent = text;
+        message.style.color = isError ? "red" : "";
+    }
+
+    // LOAD SEASONS
+    async function loadSeasons() {
+        try {
+            const response = await fetch("/api/seasons");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || result.error || "Unable to load seasons."
+                );
+            }
+
+            seasonSelect.replaceChildren();
+
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Select a season";
+            seasonSelect.appendChild(placeholder);
+
+            (result.data || []).forEach(function (season) {
+                const option = document.createElement("option");
+
+                option.value = season.id;
+                option.textContent =
+                    `${season.farm_name} - ${season.season_type} (${season.crop_year})`;
+
+                seasonSelect.appendChild(option);
+            });
+
+            saveButton.disabled = !result.data || result.data.length === 0;
+
+            if (saveButton.disabled) {
+                showMessage(
+                    "Add a season record before recording input costs."
+                );
+            }
+
+        } catch (error) {
+            saveButton.disabled = true;
+            showMessage(error.message, true);
+        }
+    }
+
+    // LOAD INPUT COSTS
+    async function loadCosts() {
+        const response = await fetch("/api/input-costs");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || result.error || "Unable to load input costs."
+            );
+        }
+
+        const costs = result.data || [];
+        let total = 0;
+
+        tableBody.replaceChildren();
+
+        if (costs.length === 0) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+
+            cell.colSpan = 8;
+            cell.textContent = "No input cost records found.";
+
+            row.appendChild(cell);
+            tableBody.appendChild(row);
+        }
+
+        costs.forEach(function (cost) {
+            total += Number(cost.amount);
+
+            const row = document.createElement("tr");
+
+            const values = [
+                cost.id,
+                cost.farm_name,
+                cost.season_type,
+                cost.crop_year,
+                cost.category,
+                `PHP ${Number(cost.amount).toFixed(2)}`,
+                cost.description || "-"
+            ];
+
+            values.forEach(function (value) {
+                const cell = document.createElement("td");
+                cell.textContent = value ?? "";
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement("td");
+            const deleteButton = document.createElement("button");
+
+            deleteButton.type = "button";
+            deleteButton.className = "delete-button";
+            deleteButton.textContent = "Delete";
+            deleteButton.dataset.costId = cost.id;
+
+            actionCell.appendChild(deleteButton);
+            row.appendChild(actionCell);
+
+            tableBody.appendChild(row);
+        });
+
+        document.getElementById("costCount").textContent = costs.length;
+
+        document.getElementById("totalCost").textContent =
+            `PHP ${total.toLocaleString("en-PH", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            })}`;
+    }
+
+    // ADD INPUT COST
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        saveButton.disabled = true;
+        showMessage("");
+
+        const costData = {
+            season_id: seasonSelect.value,
+            category: document.getElementById("category").value,
+            amount: document.getElementById("amount").value,
+            description: document.getElementById("description").value
+        };
+
+        try {
+            const response = await fetch("/api/input-costs", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(costData)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || result.error || "Unable to save input cost."
+                );
+            }
+
+            form.reset();
+
+            showMessage("Input cost record added successfully.");
+
+            await loadCosts();
+
+        } catch (error) {
+            showMessage(error.message, true);
+
+        } finally {
+            saveButton.disabled = seasonSelect.options.length <= 1;
+        }
+    });
+
+    // DELETE INPUT COST
+    async function deleteCost(costId) {
+        const confirmed = confirm(
+            "Are you sure you want to delete this input cost record?"
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/input-costs/${costId}`, {
+                method: "DELETE"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || result.error || "Unable to delete input cost."
+                );
+            }
+
+            showMessage("Input cost record deleted successfully.");
+
+            await loadCosts();
+
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    }
+
+    // DELEGATED DELETE EVENT
+    tableBody.addEventListener("click", function (event) {
+        const button = event.target.closest("[data-cost-id]");
+
+        if (!button || !tableBody.contains(button)) {
+            return;
+        }
+
+        deleteCost(Number(button.dataset.costId));
+    });
+
+    // INITIALIZE
+    loadSeasons();
+
+    loadCosts().catch(function (error) {
+        showMessage(error.message, true);
+    });
+});
+</script>
+
+{% endblock %}

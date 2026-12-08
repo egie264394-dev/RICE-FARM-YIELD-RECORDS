@@ -1,0 +1,182 @@
+
+{% extends "base.html" %}
+
+{% block title %}Yield Records | RiceFarm{% endblock %}
+
+{% block page_heading %}Yield Records{% endblock %}
+
+{% block content %}
+
+<div class="page-intro">
+    <h1>Yield per Hectare</h1>
+    <p>Measure and review rice production performance across your farm seasons.</p>
+</div>
+
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Yield Computation</h2>
+            <p>Understand how your farm's productivity is calculated.</p>
+        </div>
+        <span class="card-icon">Rice</span>
+    </div>
+
+    <div class="yield-formula">
+        <span>Yield per Hectare</span>
+        <h2>Harvested Quantity (kg) / Farm Area (hectares)</h2>
+        <p>Unit of measurement: kilograms per hectare (kg/ha)</p>
+    </div>
+</div>
+
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Yield Computation Records</h2>
+            <p>Calculated production yield for every recorded season.</p>
+        </div>
+        <span class="record-count" id="yieldCount">
+            {{ records|length }} Records
+        </span>
+    </div>
+
+    <p id="yieldMessage" role="status"></p>
+
+    <div class="table-wrapper">
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>Season ID</th>
+                    <th>Farm Name</th>
+                    <th>Owner</th>
+                    <th>Season</th>
+                    <th>Year</th>
+                    <th>Farm Area (ha)</th>
+                    <th>Harvested (kg)</th>
+                    <th>Yield (kg/ha)</th>
+                </tr>
+            </thead>
+
+            <tbody id="yieldTableBody">
+                {% for record in records %}
+                <tr>
+                    <td>{{ record.season_id }}</td>
+                    <td><strong>{{ record.farm_name }}</strong></td>
+                    <td>{{ record.owner_name }}</td>
+                    <td>
+                        <span class="season-badge">
+                            {{ record.season_type }}
+                        </span>
+                    </td>
+                    <td>{{ record.crop_year }}</td>
+                    <td>{{ "%.2f"|format(record.area_hectares) }}</td>
+                    <td>{{ "%.2f"|format(record.harvested_kg) }}</td>
+                    <td>
+                        <strong class="yield-value">
+                            {{ "%.2f"|format(record.yield_per_hectare) }}
+                        </strong>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8">No harvest records yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="empty-state" id="yieldEmptyState" hidden>
+        <h3>No Harvest Records Yet</h3>
+        <p>Yield computation records will appear when harvest data is available.</p>
+        <a href="{{ url_for('seasons') }}" class="primary-button">
+            Go to Season Records
+        </a>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const tableBody = document.getElementById("yieldTableBody");
+    const countElement = document.getElementById("yieldCount");
+    const messageElement = document.getElementById("yieldMessage");
+    const emptyState = document.getElementById("yieldEmptyState");
+
+    function addCell(row, value, strong = false) {
+        const cell = document.createElement("td");
+
+        if (strong) {
+            const text = document.createElement("strong");
+            text.textContent = value;
+            cell.appendChild(text);
+        } else {
+            cell.textContent = value;
+        }
+
+        row.appendChild(cell);
+    }
+
+    async function loadYieldRecords() {
+        try {
+            const response = await fetch("/api/yield");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to load yield records."
+                );
+            }
+
+            const records = result.data || [];
+
+            tableBody.innerHTML = "";
+            countElement.textContent = `${records.length} Records`;
+
+            emptyState.hidden = records.length !== 0;
+            tableBody.parentElement.hidden = records.length === 0;
+
+            if (records.length === 0) {
+                return;
+            }
+
+            records.forEach(record => {
+                const row = document.createElement("tr");
+
+                addCell(row, record.season_id ?? "-");
+                addCell(row, record.farm_name ?? "-", true);
+                addCell(row, record.owner_name ?? "-");
+
+                const seasonCell = document.createElement("td");
+                const seasonBadge = document.createElement("span");
+                seasonBadge.className = "season-badge";
+                seasonBadge.textContent = record.season_type ?? "-";
+                seasonCell.appendChild(seasonBadge);
+                row.appendChild(seasonCell);
+
+                addCell(row, record.crop_year ?? "-");
+                addCell(
+                    row,
+                    Number(record.area_hectares).toFixed(2)
+                );
+                addCell(
+                    row,
+                    Number(record.harvested_kg).toFixed(2)
+                );
+                addCell(
+                    row,
+                    Number(record.yield_per_hectare).toFixed(2),
+                    true
+                );
+
+                tableBody.appendChild(row);
+            });
+
+        } catch (error) {
+            messageElement.textContent = error.message;
+        }
+    }
+
+    await loadYieldRecords();
+});
+</script>
+
+{% endblock %}

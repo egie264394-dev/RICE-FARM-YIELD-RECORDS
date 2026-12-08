@@ -1,0 +1,319 @@
+
+{% extends "base.html" %}
+
+{% block title %}Farm Records | RiceFarm{% endblock %}
+
+{% block page_heading %}Farm Records{% endblock %}
+
+{% block content %}
+
+<div class="page-intro">
+    <h1>Manage Your Farms</h1>
+    <p>Register and manage your rice farm information.</p>
+</div>
+
+<div class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Add New Farm</h2>
+            <p>Enter the details of your rice farm.</p>
+        </div>
+        <span class="card-icon">Farm</span>
+    </div>
+
+    <form id="farm-form" class="farm-form">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="farm_name">Farm Name</label>
+                <input
+                    type="text"
+                    id="farm_name"
+                    name="farm_name"
+                    placeholder="Enter farm name"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="owner_name">Owner Name</label>
+                <input
+                    type="text"
+                    id="owner_name"
+                    name="owner_name"
+                    placeholder="Enter owner's name"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="location">Location</label>
+                <input
+                    type="text"
+                    id="location"
+                    name="location"
+                    placeholder="Enter farm location"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="area_hectares">Farm Area (Hectares)</label>
+                <input
+                    type="number"
+                    id="area_hectares"
+                    name="area_hectares"
+                    step="0.01"
+                    min="0.01"
+                    placeholder="e.g. 2.50"
+                    required
+                >
+            </div>
+        </div>
+
+        <button type="submit" class="primary-button" id="save-farm-button">
+            + Save Farm Record
+        </button>
+    </form>
+
+    <p id="farm-message" role="status" aria-live="polite"></p>
+</div>
+
+<div class="content-card records-card">
+    <div class="card-heading">
+        <div>
+            <h2>Registered Farms</h2>
+            <p>List of all registered rice farms.</p>
+        </div>
+
+        <span class="record-count" id="farm-count">
+            {{ farms|length }} Farms
+        </span>
+    </div>
+
+    <div class="table-wrapper" id="farm-table-wrapper"
+         {% if not farms %}style="display: none;"{% endif %}>
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Farm Name</th>
+                    <th>Owner</th>
+                    <th>Location</th>
+                    <th>Area (Hectares)</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="farm-table-body">
+                {% for farm in farms %}
+                <tr>
+                    <td>{{ farm.id }}</td>
+                    <td><strong>{{ farm.farm_name }}</strong></td>
+                    <td>{{ farm.owner_name }}</td>
+                    <td>{{ farm.location }}</td>
+                    <td>{{ "%.2f"|format(farm.area_hectares|float) }}</td>
+                    <td>
+                        <button
+                            type="button"
+                            class="delete-button"
+                            data-farm-id="{{ farm.id }}"
+                        >
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="empty-state" id="farm-empty-state"
+         {% if farms %}style="display: none;"{% endif %}>
+        <span>Farm</span>
+        <h3>No Farm Records Yet</h3>
+        <p>Add your first farm using the form above.</p>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const farmForm = document.getElementById("farm-form");
+    const farmTableBody = document.getElementById("farm-table-body");
+    const farmTableWrapper = document.getElementById("farm-table-wrapper");
+    const farmEmptyState = document.getElementById("farm-empty-state");
+    const farmCount = document.getElementById("farm-count");
+    const farmMessage = document.getElementById("farm-message");
+    const saveButton = document.getElementById("save-farm-button");
+
+    function showMessage(message, isError = false) {
+        farmMessage.textContent = message;
+        farmMessage.style.color = isError ? "#dc2626" : "#16a34a";
+    }
+
+    function updateDisplay(farms) {
+        farmTableBody.replaceChildren();
+
+        farmCount.textContent = farms.length + " Farms";
+
+        if (farms.length === 0) {
+            farmTableWrapper.style.display = "none";
+            farmEmptyState.style.display = "block";
+            return;
+        }
+
+        farmTableWrapper.style.display = "block";
+        farmEmptyState.style.display = "none";
+
+        farms.forEach(function (farm) {
+            const row = document.createElement("tr");
+
+            const idCell = document.createElement("td");
+            idCell.textContent = farm.id;
+
+            const nameCell = document.createElement("td");
+            const nameStrong = document.createElement("strong");
+            nameStrong.textContent = farm.farm_name;
+            nameCell.appendChild(nameStrong);
+
+            const ownerCell = document.createElement("td");
+            ownerCell.textContent = farm.owner_name;
+
+            const locationCell = document.createElement("td");
+            locationCell.textContent = farm.location;
+
+            const areaCell = document.createElement("td");
+            areaCell.textContent =
+                Number(farm.area_hectares).toFixed(2);
+
+            const actionCell = document.createElement("td");
+            const deleteButton = document.createElement("button");
+
+            deleteButton.type = "button";
+            deleteButton.className = "delete-button";
+            deleteButton.textContent = "Delete";
+            deleteButton.dataset.farmId = farm.id;
+
+            actionCell.appendChild(deleteButton);
+
+            row.append(
+                idCell,
+                nameCell,
+                ownerCell,
+                locationCell,
+                areaCell,
+                actionCell
+            );
+
+            farmTableBody.appendChild(row);
+        });
+    }
+
+    async function loadFarms() {
+        try {
+            const response = await fetch("/api/farms");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to load farm records."
+                );
+            }
+
+            updateDisplay(result.data);
+
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    }
+
+    farmForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        saveButton.disabled = true;
+        showMessage("Saving farm record...");
+
+        const farmData = {
+            farm_name: document.getElementById("farm_name").value.trim(),
+            owner_name: document.getElementById("owner_name").value.trim(),
+            location: document.getElementById("location").value.trim(),
+            area_hectares: document.getElementById("area_hectares").value
+        };
+
+        try {
+            const response = await fetch("/api/farms", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(farmData)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to save farm record."
+                );
+            }
+
+            farmForm.reset();
+
+            await loadFarms();
+
+            showMessage("Farm record added successfully.");
+
+        } catch (error) {
+            showMessage(error.message, true);
+
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+    farmTableBody.addEventListener("click", async function (event) {
+        const button = event.target.closest("[data-farm-id]");
+
+        if (!button) {
+            return;
+        }
+
+        const farmId = button.dataset.farmId;
+
+        if (!confirm("Are you sure you want to delete this farm record?")) {
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch("/api/farms/" + farmId, {
+                method: "DELETE"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to delete farm record."
+                );
+            }
+
+            await loadFarms();
+
+            showMessage("Farm record deleted successfully.");
+
+        } catch (error) {
+            showMessage(error.message, true);
+            button.disabled = false;
+        }
+    });
+
+    // Load farm records through the REST API.
+    loadFarms();
+
+});
+</script>
+
+{% endblock %}

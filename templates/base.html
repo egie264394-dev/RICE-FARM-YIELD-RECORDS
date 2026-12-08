@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Rice Farm Yield Records{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <div class="app-layout">
+
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="brand-icon">&#127806;</span>
+                <div>
+                    <h2>RiceFarm</h2>
+                    <small>Yield Management</small>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <p class="nav-label">MAIN MENU</p>
+
+                <a href="{{ url_for('index') }}">Dashboard</a>
+                <a href="{{ url_for('farms') }}">Farm Records</a>
+                <a href="{{ url_for('seasons') }}">Season Records</a>
+                <a href="{{ url_for('costs') }}">Input Costs</a>
+                <a href="{{ url_for('yield_records') }}">Yield Records</a>
+                <a href="{{ url_for('analytics') }}">Season Analytics</a>
+                <a href="{{ url_for('weather_page') }}">Historical Weather</a>
+                <a href="{{ url_for('pipeline_page') }}">Data Processing Pipeline</a>
+                <a href="{{ url_for('export_csv') }}">CSV Export</a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <small>ELEC 4 &ndash; Python Project</small>
+                <strong>CS-02 Rice Farm System</strong>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h2>{% block page_heading %}Dashboard{% endblock %}</h2>
+                    <p>Rice Farm Yield Records and Season Analytics</p>
+                </div>
+                <span class="system-status">System Active</span>
+            </header>
+
+            <section class="page-content">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="flash-message {{ category }}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </section>
+        </main>
+
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,131 @@
+﻿{% extends "base.html" %}
+
+{% block content %}
+<div class="container pipeline-page">
+
+    <div class="page-intro">
+        <h1>Rice Farm Data Processing Pipeline</h1>
+        <p>Monitor how rice farm records are acquired, validated, cleaned, processed, stored, and visualized.</p>
+    </div>
+
+    <div class="pipeline-overview">
+        <div>
+            <span class="overview-label">PROCESSING WORKFLOW</span>
+            <h2>Data Processing Stages</h2>
+            <p>Six stages transform farm records into meaningful yield information.</p>
+        </div>
+        <div class="pipeline-count">
+            <strong>{{ pipeline_log|length }}</strong>
+            <span>Pipeline Stages</span>
+        </div>
+    </div>
+
+    <div class="pipeline-stages">
+        {% for item in pipeline_log %}
+        <div class="stage">
+            <div class="stage-top">
+                <span class="stage-number">{{ "%02d"|format(loop.index) }}</span>
+                <span class="stage-status">{{ item.status }}</span>
+            </div>
+
+            <h3>{{ item.stage }}</h3>
+
+            <p class="stage-description">
+                {% if loop.index == 1 %}
+                    Retrieve farm and season records from the database.
+                {% elif loop.index == 2 %}
+                    Check required fields and validate record values.
+                {% elif loop.index == 3 %}
+                    Clean text data and remove duplicate records.
+                {% elif loop.index == 4 %}
+                    Calculate rice yield per hectare.
+                {% elif loop.index == 5 %}
+                    Save processed records into a CSV file.
+                {% else %}
+                    Present processed yield information for viewing.
+                {% endif %}
+            </p>
+
+            <div class="stage-footer">
+                <span>Records handled</span>
+                <strong>{{ item.records }}</strong>
+            </div>
+
+            <div class="stage-metrics">
+                <div class="metric-row">
+                    <span>Records In</span>
+                    <strong>{{ item.records_in|default(0) }}</strong>
+                </div>
+                <div class="metric-row">
+                    <span>Records Out</span>
+                    <strong>{{ item.records_out|default(item.records, true) }}</strong>
+                </div>
+                <div class="metric-row">
+                    <span>Errors</span>
+                    <strong>{{ item.errors|default(0) }}</strong>
+                </div>
+                <div class="metric-row">
+                    <span>Runtime</span>
+                    <strong>{{ "%.6f"|format(item.runtime|default(0)|float) }} s</strong>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="pipeline-output">
+        <div>
+            <span class="output-label">PIPELINE OUTPUT</span>
+            <h3>Processed Yield Records</h3>
+            <p>Farm and season information with calculated yield per hectare.</p>
+        </div>
+        <a href="{{ url_for('pipeline_export') }}" class="pipeline-export-button">
+            Export Pipeline CSV
+        </a>
+    </div>
+
+    {% if records %}
+    <div class="table-responsive pipeline-table-wrapper">
+        <table class="table pipeline-table">
+            <thead>
+                <tr>
+                    <th>Farm Name</th>
+                    <th>Season</th>
+                    <th>Crop Year</th>
+                    <th>Harvested (kg)</th>
+                    <th>Area (ha)</th>
+                    <th>Yield (kg/ha)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                <tr>
+                    <td><strong>{{ record.farm_name }}</strong></td>
+                    <td>{{ record.season_type }}</td>
+                    <td>{{ record.crop_year }}</td>
+                    <td>{{ record.harvested_kg }}</td>
+                    <td>{{ record.area_hectares }}</td>
+                    <td>
+                        <span class="pipeline-yield">
+                            {{ record.yield_per_hectare }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="pipeline-empty">
+        <h3>No processed records available</h3>
+        <p>Add farm and season records to generate pipeline results.</p>
+    </div>
+    {% endif %}
+
+    <div class="pipeline-file-note">
+        <strong>Generated CSV:</strong>
+        {{ output_filename }}
+    </div>
+
+</div>
+{% endblock %}

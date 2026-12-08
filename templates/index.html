@@ -1,0 +1,91 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard | RiceFarm{% endblock %}
+
+{% block page_heading %}Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="welcome-section">
+    <div>
+        <h1>Welcome to RiceFarm!</h1>
+        <p>
+            Manage your rice farm records, monitor harvests,
+            and analyze your seasonal production.
+        </p>
+    </div>
+    <div class="welcome-icon">🌾</div>
+</div>
+
+<div class="section-heading">
+    <div>
+        <h2>System Modules</h2>
+        <p>Choose a module to manage your farm operations.</p>
+    </div>
+</div>
+
+<div class="module-grid">
+
+    <a href="{{ url_for('farms') }}" class="module-card">
+        <div class="module-icon">🏡</div>
+        <h3>Farm Records</h3>
+        <p>Manage farm information, owners, locations, and land areas.</p>
+        <span class="module-link">Manage Farms →</span>
+    </a>
+
+    <a href="{{ url_for('seasons') }}" class="module-card">
+        <div class="module-icon">🌱</div>
+        <h3>Season Records</h3>
+        <p>Record planting dates, harvest dates, and crop seasons.</p>
+        <span class="module-link">Manage Seasons →</span>
+    </a>
+
+    <a href="{{ url_for('costs') }}" class="module-card">
+        <div class="module-icon">💰</div>
+        <h3>Input Costs</h3>
+        <p>Monitor expenses for seeds, fertilizer, and labor.</p>
+        <span class="module-link">View Expenses →</span>
+    </a>
+
+    <a href="{{ url_for('yield_records') }}" class="module-card">
+        <div class="module-icon">🌾</div>
+        <h3>Yield per Hectare</h3>
+        <p>Calculate and review rice production per hectare.</p>
+        <span class="module-link">View Yield →</span>
+    </a>
+
+    <a href="{{ url_for('analytics') }}" class="module-card">
+        <div class="module-icon">📊</div>
+        <h3>Season Analytics</h3>
+        <p>Compare rice production across recorded seasons.</p>
+        <span class="module-link">View Analytics →</span>
+    </a>
+
+    <a href="{{ url_for('weather_page') }}" class="module-card">
+        <div class="module-icon">&#127782;</div>
+        <h3>Historical Weather</h3>
+        <p>Review historical temperature and rainfall during recorded rice seasons.</p>
+        <span class="module-link">View Weather Data &rarr;</span>
+    </a>
+
+    <a href="{{ url_for('export_csv') }}" class="module-card">
+        <div class="module-icon">📁</div>
+        <h3>CSV Export</h3>
+        <p>Download your farm and season records as a CSV file.</p>
+        <span class="module-link">Export Records →</span>
+    </a>
+
+</div>
+
+<div class="dashboard-note">
+    <div>
+        <h3>Farm Productivity Management</h3>
+        <p>
+            Keep your farm records organized and use seasonal
+            production data to monitor your rice farming activities.
+        </p>
+    </div>
+</div>
+
+{% endblock %}
